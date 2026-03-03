@@ -30,6 +30,11 @@ function scheduleRender (instance) {
   })
 }
 
+function rhtml(strings, ...values) {
+  let result = strings.reduce((acc, str, i) => acc + str + (values[i] !== undefined ? values[i] : ''), '')
+  const replaced = result.replace(/\n/g, '').replace(/\s+/g, ' ').trim()
+  return replaced
+}
 class ReactiveHTMLElement extends HTMLElement {
   $rel = {
     data: {},
@@ -38,8 +43,10 @@ class ReactiveHTMLElement extends HTMLElement {
     events: {},
     methods: {},
     props: {},
+    rhtml,
     template: null,
     templateFunction: null,
+    id: crypto.randomUUID(),
     triggers: [],
     ignoreUpdate: false,
     slots: [],
@@ -47,11 +54,10 @@ class ReactiveHTMLElement extends HTMLElement {
   }
   constructor (options) {
     super()
-    this.setAttribute('rhtml-id', crypto.randomUUID())
     if (this.hasAttribute('id')) {
-      this.id = this.getAttribute('id')
-      this.$rel.id = this.id
+      this.$rel.id = this.getAttribute('id')
     }
+    this.setAttribute('rhtml-id', this.$rel.id)
     this.attachShadow({ mode: 'open' })
     this.$rel.dom = this.shadowRoot
     if (Array.isArray(options.triggers)) this.$rel.triggers = options.triggers
@@ -77,7 +83,7 @@ class ReactiveHTMLElement extends HTMLElement {
       const tokens = options.template.toString().split('`')
       tokens.splice(0, 1)
       tokens.pop()
-      this.$rel.template = tokens.join('')
+      this.$rel.template = tokens.join('').replace(/\n/g, '').replace(/\s+/g, ' ').trim()
       this.$rel.templateFunction = options.template.bind(this.$rel)
     }
     if (options.props && options.props.length > 0) {
@@ -188,8 +194,8 @@ class ReactiveHTMLElement extends HTMLElement {
   }
 
   _eventHandler (e) {
-    if (e.detail.caller !== this.getAttribute('rhtml-id') && e.detail.handler) {
-      if (e.detail.handler in this) {
+    if (e.detail.caller !== this.$rel.id && e.detail.handler) {
+      if (e.detail.handler in this.$rel.methods) {
         e.stopPropagation()
         this.$rel.methods[e.detail.handler](e.detail.data, {
           ...e.detail.props,

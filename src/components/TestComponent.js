@@ -2,13 +2,13 @@ import { createReactiveElement } from 'reactive-html'
 import TextField from './TextField'
 
 function template() {
-  return `
+  return this.rhtml`
     <div class="flex flex-col w-72 p-4 gap-2">
       <h2 class="cursor-pointer text-red-800 text-3xl font-semibold" @click="handleTitleClick">${this.props.title}</h2>
       <h2>${this.data.myTitle}</h2>
       <span>${this.data.myObject.name}</span>
       ${this.data.items.map(item => `<span key="${item.id}">${item.name}</span>`).join('')}
-      <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateMyTitle">Change My Title</a>
+      <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateObjectName">Update Object Name</a>
       <text-field :value="${this.data.myObject.name}" @change="handleInput"></text-field>
     </div>
   `
@@ -45,14 +45,16 @@ export default createReactiveElement({
       return 'testMe'
     },
     updateMyTitle() {
-      this.data.myTitle = 'Create'
       this.data.myObject = {
         ...this.data.myObject,
         name: 'Some other name'
       }
     },
     handleInput(value) {
-      this.data.myObject.name = value
+      this.data.myObject = {
+        ...this.data.myObject,
+        name: value
+      }
     }
   }
 })
