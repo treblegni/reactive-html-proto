@@ -1,8 +1,8 @@
-import { createReactiveElement } from 'reactive-html'
+import { createReactiveElement, html } from 'reactive-html'
 import TextField from './TextField'
 
 function template() {
-  return this.rhtml`
+  return html`
     <div class="flex flex-col w-72 p-4 gap-2">
       <h2 class="cursor-pointer text-red-800 text-3xl font-semibold" @click="handleTitleClick">${this.props.title}</h2>
       <h2>${this.data.myTitle}</h2>
@@ -10,6 +10,7 @@ function template() {
       ${this.data.items.map(item => `<span key="${item.id}">${item.name}</span>`).join('')}
       <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateObjectName">Update Object Name</a>
       <text-field :value="${this.data.myObject.name}" @change="handleInput"></text-field>
+      ${this.data.test && this.data.myObject.name || 'Not found'}
     </div>
   `
 }
@@ -23,6 +24,7 @@ export default createReactiveElement({
   props: ['title'],
   triggers: ['change'],
   data: {
+    test: 'test',
     myTitle: 'Subtitle',
     myObject: {
       name: 'This is bound',

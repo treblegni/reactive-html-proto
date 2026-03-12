@@ -30,7 +30,7 @@ function scheduleRender (instance) {
   })
 }
 
-function rhtml(strings, ...values) {
+export function html(strings, ...values) {
   let result = strings.reduce((acc, str, i) => acc + str + (values[i] !== undefined ? values[i] : ''), '')
   const replaced = result.replace(/\n/g, '').replace(/\s+/g, ' ').trim()
   return replaced
@@ -43,7 +43,6 @@ class ReactiveHTMLElement extends HTMLElement {
     events: {},
     methods: {},
     props: {},
-    rhtml,
     template: null,
     templateFunction: null,
     id: crypto.randomUUID(),
@@ -85,6 +84,7 @@ class ReactiveHTMLElement extends HTMLElement {
       tokens.pop()
       this.$rel.template = tokens.join('').replace(/\n/g, '').replace(/\s+/g, ' ').trim()
       this.$rel.templateFunction = options.template.bind(this.$rel)
+      this._bindDataToTemplate()
     }
     if (options.props && options.props.length > 0) {
       options.props.forEach((attribute) => {
@@ -168,6 +168,13 @@ class ReactiveHTMLElement extends HTMLElement {
     })
     this.render()
     console.dir(this)
+  }
+
+  _bindDataToTemplate () {
+    const bindings = this.$rel.template.match(/\$\{[^}]*\}/g)
+    bindings.forEach((binding) => {
+      console.log(binding.replace('${', '').replace('}', '').trim())
+    })
   }
 
   _customElementsCollector (element, collection = []) {
