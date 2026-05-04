@@ -8,7 +8,7 @@ function template() {
       <h2>${this.data.myTitle}</h2>
       <span>${this.data.myObject.name}</span>
       ${this.data.items.map(item => `<span key="${item.id}">${item.name}</span>`).join('')}
-      <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateObjectName">Update Object Name</a>
+      <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateMyTitle">Update Object Name</a>
       <text-field :value="${this.data.myObject.name}" @change="handleInput"></text-field>
       ${this.data.test && this.data.myObject.name || 'Not found'}
     </div>
@@ -47,6 +47,7 @@ export default createReactiveElement({
       return 'testMe'
     },
     updateMyTitle() {
+      console.log('Updating title')
       this.data.myObject = {
         ...this.data.myObject,
         name: 'Some other name'

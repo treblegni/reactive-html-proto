@@ -3,6 +3,7 @@
  * - Auto-render on data change (batched via microtask)
  * - Parent waits for child custom elements (whenDefined) before postRender
  * - whenReady() bootstrap; $rel.slots fix
+ * - Morph DOM instead of replacing innerHTML
  */
 
 function emitEvent (eventName, data) {
@@ -28,6 +29,42 @@ function scheduleRender (instance) {
     instance.$rel.renderScheduled = false
     instance.render()
   })
+}
+
+function morphDOM (parent, newHTML) {
+  const template = document.createElement('template')
+  template.innerHTML = newHTML
+  const newNodes = Array.from(template.content.childNodes)
+  const oldNodes = Array.from(parent.childNodes)
+  const max = Math.max(newNodes.length, oldNodes.length)
+
+  for (let i = 0; i < max; i++) {
+    const newNode = newNodes[i]
+    const oldNode = oldNodes[i]
+
+    if (!newNode) { oldNode.remove(); continue }
+    if (!oldNode) { parent.appendChild(newNode.cloneNode(true)); continue }
+
+    if (oldNode.nodeType !== newNode.nodeType || oldNode.nodeName !== newNode.nodeName) {
+      parent.replaceChild(newNode.cloneNode(true), oldNode)
+      continue
+    }
+
+    if (newNode.nodeType === Node.TEXT_NODE || newNode.nodeType === Node.COMMENT_NODE) {
+      if (oldNode.textContent !== newNode.textContent) oldNode.textContent = newNode.textContent
+      continue
+    }
+
+    if (newNode.nodeType === Node.ELEMENT_NODE) {
+      Array.from(oldNode.attributes).forEach(attr => {
+        if (!newNode.hasAttribute(attr.name)) oldNode.removeAttribute(attr.name)
+      })
+      Array.from(newNode.attributes).forEach(attr => {
+        if (oldNode.getAttribute(attr.name) !== attr.value) oldNode.setAttribute(attr.name, attr.value)
+      })
+      if (!oldNode.tagName.includes('-')) morphDOM(oldNode, newNode.innerHTML)
+    }
+  }
 }
 
 export function html(strings, ...values) {
@@ -84,7 +121,6 @@ class ReactiveHTMLElement extends HTMLElement {
       tokens.pop()
       this.$rel.template = tokens.join('').replace(/\n/g, '').replace(/\s+/g, ' ').trim()
       this.$rel.templateFunction = options.template.bind(this.$rel)
-      this._bindDataToTemplate()
     }
     if (options.props && options.props.length > 0) {
       options.props.forEach((attribute) => {
@@ -168,13 +204,6 @@ class ReactiveHTMLElement extends HTMLElement {
     })
     this.render()
     console.dir(this)
-  }
-
-  _bindDataToTemplate () {
-    const bindings = this.$rel.template.match(/\$\{[^}]*\}/g)
-    bindings.forEach((binding) => {
-      console.log(binding.replace('${', '').replace('}', '').trim())
-    })
   }
 
   _customElementsCollector (element, collection = []) {
@@ -404,12 +433,9 @@ class ReactiveHTMLElement extends HTMLElement {
   async render () {
     if (this.$rel.preRender) this.$rel.preRender()
     if (this.$rel.templateFunction) {
-      this.$rel.dom.innerHTML = await this.$rel.templateFunction()
-      // get link tags on document and prepend them to $rel.dom
-      const linkTags = document.querySelectorAll('link[rel="stylesheet"]')
-      linkTags.forEach((link) => {
-        this.$rel.dom.insertBefore(link.cloneNode(true), this.$rel.dom.firstChild)
-      })
+      const linkHTML = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(l => l.outerHTML).join('')
+      const newHTML = linkHTML + await this.$rel.templateFunction()
+      morphDOM(this.$rel.dom, newHTML)
     }
     const childTags = this._getCustomElementTags(this.$rel.dom)
     if (childTags.length > 0) {

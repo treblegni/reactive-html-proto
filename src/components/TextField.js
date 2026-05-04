@@ -11,8 +11,10 @@ export default createReactiveElement({
   props: ['value'],
   name: 'text-field',
   postRender() {
-    this.dom.querySelector('input').focus()
-    this.dom.querySelector('input').setSelectionRange(this.props.value.length, this.props.value.length)
+    if (!this._mounted) {
+      this.dom.querySelector('input').focus()
+      this._mounted = true
+    }
   },
   methods: {
     updateValue(e) {
