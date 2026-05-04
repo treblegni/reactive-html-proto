@@ -203,7 +203,6 @@ class ReactiveHTMLElement extends HTMLElement {
       subtree: true
     })
     this.render()
-    console.dir(this)
   }
 
   _customElementsCollector (element, collection = []) {

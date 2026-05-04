@@ -47,7 +47,6 @@ export default createReactiveElement({
       return 'testMe'
     },
     updateMyTitle() {
-      console.log('Updating title')
       this.data.myObject = {
         ...this.data.myObject,
         name: 'Some other name'
