@@ -7,7 +7,7 @@ function template() {
       <h2 class="cursor-pointer text-red-800 text-3xl font-semibold" @click="handleTitleClick">${this.props.title}</h2>
       <h2>${this.data.myTitle}</h2>
       <span>${this.data.myObject.name}</span>
-      ${this.data.items.map(item => `<span key="${item.id}">${item.name}</span>`).join('')}
+      ${this.data.items.map(item => html`<span key="${item.id}">${item.name}</span>`)}
       <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateMyTitle">Update Object Name</a>
       <text-field :value="${this.data.myObject.name}" @change="handleInput"></text-field>
       ${this.data.test && this.data.myObject.name || 'Not found'}

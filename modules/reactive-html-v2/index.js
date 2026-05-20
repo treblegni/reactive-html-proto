@@ -6,12 +6,50 @@
  * - Morph DOM instead of replacing innerHTML
  */
 
+const RHTML_TRUSTED = Symbol('rhtml.trusted')
+
+class SafeHTML {
+  constructor (content) { this.content = content }
+  toString () { return this.content }
+}
+
+function escapeHtml (v) {
+  if (v instanceof SafeHTML) return v.content
+  if (Array.isArray(v)) return v.map(escapeHtml).join('')
+  if (v == null) return ''
+  return String(v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function encodeAttrValue (v) {
+  if (v instanceof SafeHTML) return v.content
+  if (v == null) return ''
+  if (typeof v === 'string') return encodeURIComponent(v)
+  return encodeURIComponent(JSON.stringify(v))
+}
+
+function sanitizeObject (obj) {
+  if (!obj || typeof obj !== 'object') return obj
+  const dangerous = new Set(['__proto__', 'constructor', 'prototype'])
+  if (Array.isArray(obj)) return obj.map(sanitizeObject)
+  return Object.fromEntries(
+    Object.entries(obj)
+      .filter(([k]) => !dangerous.has(k))
+      .map(([k, v]) => [k, sanitizeObject(v)])
+  )
+}
+
 function emitEvent (eventName, data) {
   if (eventName in this.$rel.events) {
     this.$rel.events[eventName](data)
   } else {
     this.dispatchEvent(new CustomEvent(eventName, {
       detail: {
+        [RHTML_TRUSTED]: true,
         caller: this.getAttribute('rhtml-id'),
         data,
         props: this.$rel.props
@@ -67,10 +105,14 @@ function morphDOM (parent, newHTML) {
   }
 }
 
-export function html(strings, ...values) {
-  let result = strings.reduce((acc, str, i) => acc + str + (values[i] !== undefined ? values[i] : ''), '')
-  const replaced = result.replace(/\n/g, '').replace(/\s+/g, ' ').trim()
-  return replaced
+export function html (strings, ...values) {
+  let result = strings.reduce((acc, str, i) => {
+    if (i >= values.length) return acc + str
+    const isRhtmlAttr = /:[\w-]+=["']$/.test(str.trimEnd())
+    const safe = isRhtmlAttr ? encodeAttrValue(values[i]) : escapeHtml(values[i])
+    return acc + str + safe
+  }, '')
+  return new SafeHTML(result.replace(/\n/g, '').replace(/\s+/g, ' ').trim())
 }
 class ReactiveHTMLElement extends HTMLElement {
   $rel = {
@@ -86,7 +128,8 @@ class ReactiveHTMLElement extends HTMLElement {
     triggers: [],
     ignoreUpdate: false,
     slots: [],
-    renderScheduled: false
+    renderScheduled: false,
+    renderPromise: null
   }
   constructor (options) {
     super()
@@ -135,7 +178,7 @@ class ReactiveHTMLElement extends HTMLElement {
         set: (target, dataProp, newValue) => {
           if (dataProp in target && newValue != null && typeof newValue !== 'function') {
             if (typeof newValue === 'object') {
-              const newObject = Object.assign({}, newValue)
+              const newObject = sanitizeObject(newValue)
               const oldObject = Object.assign({}, target[dataProp])
               if (JSON.stringify(oldObject) !== JSON.stringify(newObject)) {
                 target[dataProp] = newObject
@@ -166,6 +209,7 @@ class ReactiveHTMLElement extends HTMLElement {
           const customEventFunction = (data) => {
             this.dispatchEvent(new CustomEvent(event, {
               detail: {
+                [RHTML_TRUSTED]: true,
                 caller: this.getAttribute('rhtml-id'),
                 data,
                 handler,
@@ -229,6 +273,7 @@ class ReactiveHTMLElement extends HTMLElement {
   }
 
   _eventHandler (e) {
+    if (!e.detail?.[RHTML_TRUSTED]) return
     if (e.detail.caller !== this.$rel.id && e.detail.handler) {
       if (e.detail.handler in this.$rel.methods) {
         e.stopPropagation()
@@ -317,12 +362,15 @@ class ReactiveHTMLElement extends HTMLElement {
   parseAttributeValue (value) {
     if (value === null || value === undefined || value === '') return value
     if (typeof value === 'string') {
-      if (value.indexOf('urienc') === 0) {
-        value = decodeURIComponent(value.substring(6))
+      if (value.includes('%')) {
+        value = value.trim()
+        try {
+          value = decodeURIComponent(value);
+        } catch (e) {console.log(e.message)}
       }
       if ((value.trim().startsWith('{') && value.trim().endsWith('}')) || (value.trim().startsWith('[') && value.trim().endsWith(']'))) {
         try {
-          value = JSON.parse(value.trim())
+          value = sanitizeObject(JSON.parse(value.trim()))
         } catch (e) {
           return value
         }
@@ -430,19 +478,29 @@ class ReactiveHTMLElement extends HTMLElement {
   }
 
   async render () {
-    if (this.$rel.preRender) this.$rel.preRender()
-    if (this.$rel.templateFunction) {
-      const linkHTML = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(l => l.outerHTML).join('')
-      const newHTML = linkHTML + await this.$rel.templateFunction()
-      morphDOM(this.$rel.dom, newHTML)
+    const work = async () => {
+      if (this.$rel.preRender) this.$rel.preRender()
+      if (this.$rel.templateFunction) {
+        const linkHTML = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(l => l.outerHTML).join('')
+        const newHTML = linkHTML + await this.$rel.templateFunction()
+        morphDOM(this.$rel.dom, newHTML)
+      }
+      const childTags = this._getCustomElementTags(this.$rel.dom)
+      if (childTags.length > 0) {
+        await Promise.all(childTags.map((tag) => customElements.whenDefined(tag)))
+      }
+      // After whenDefined, child constructors have run — await their render cycles
+      const childInstances = Array.from(this.$rel.dom.querySelectorAll('*'))
+        .filter(el => el.tagName.includes('-') && el.$rel?.renderPromise)
+      if (childInstances.length > 0) {
+        await Promise.all(childInstances.map(el => el.$rel.renderPromise))
+      }
+      if (this.$rel.postRender) {
+        this.$rel.postRender()
+      }
     }
-    const childTags = this._getCustomElementTags(this.$rel.dom)
-    if (childTags.length > 0) {
-      await Promise.all(childTags.map((tag) => customElements.whenDefined(tag)))
-    }
-    if (this.$rel.postRender) {
-      this.$rel.postRender()
-    }
+    this.$rel.renderPromise = work()
+    return this.$rel.renderPromise
   }
 }
 
@@ -462,9 +520,14 @@ export function createReactiveElement (options) {
 
 export function template (strings, ...values) {
   return async () => {
-    let result = strings.reduce((acc, str, i) => acc + str + (values[i] !== undefined ? values[i] : ''), '')
+    let result = strings.reduce((acc, str, i) => {
+      if (i >= values.length) return acc + str
+      const isRhtmlAttr = /:[\w-]+=["']$/.test(str.trimEnd())
+      const safe = isRhtmlAttr ? encodeAttrValue(values[i]) : escapeHtml(values[i])
+      return acc + str + safe
+    }, '')
     if (typeof result === 'function') result = await result()
-    return result
+    return new SafeHTML(result)
   }
 }
 
