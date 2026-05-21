@@ -4,6 +4,17 @@
  * - Parent waits for child custom elements (whenDefined) before postRender
  * - whenReady() bootstrap; $rel.slots fix
  * - Morph DOM instead of replacing innerHTML
+ * - Introduction of html tagged template for auto-escaping and attribute encoding
+ * - Improved attribute parsing (numbers, booleans, null, undefined, JSON)
+ * - Safer object handling with sanitization and immutability
+ * - Better event handling with support for external triggers and internal @event syntax
+ * - More robust custom element detection across shadow DOMs
+ * - Added renderPromise for awaiting renders
+ * - Comprehensive cleanup of listeners and attributes on updates
+ * - Improved error handling in template rendering
+ * - Added comments and documentation
+ * - Updated example component to demonstrate new features
+ * ** Collaboration with Claude **
  */
 
 const RHTML_TRUSTED = Symbol('rhtml.trusted')

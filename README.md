@@ -1,349 +1,400 @@
-# ReactiveHTMLElement v2.0
+# ReactiveHTML v2
 
-### **Overview:**
+### Overview
 
-ReactiveHTMLElement class extends the standard HTMLElement class that is used to create JS Web Components. Its main purpose is to introduce reactivity and flow of data to Web Components by introducing a minimal framework that relies heavily on standard JS and a dash of syntactical sugar.
+ReactiveHTML is a minimal framework for building reactive Web Components. It extends the standard `HTMLElement` class with reactive data, prop binding, event handling, and automatic DOM updates — while staying close to platform APIs.
 
-### **Example:**
+### Quick Start
 
 ```javascript
-import { createReactiveElement } from 'reactive-html'
+import { createReactiveElement, html } from 'reactive-html'
 
-const template = ({props}) => {
-  return `
-    <div>My name is: ${props.name}</div>
-    <input value="${props.name}">
+function template() {
+  return html`
+    <div>My name is: ${this.props.name}</div>
+    <input value="${this.props.name}">
     <button @click="updateName">Update Name</button>
   `
 }
 
 export default createReactiveElement({
-	name: 'reactive-web-component',
-	template,
-	props: 'name',
-	methods: {
+  name: 'reactive-web-component',
+  template,
+  props: ['name'],
+  methods: {
     updateName(e) {
       const input = this.dom.querySelector('input')
-      const value = input.value
-      this.setAttribute(':name',value)
+      this.props.name = input.value
     }
   }
-)
+})
 ```
 
-## **The Template Function**
+---
 
-The template function is used to both define and render the template of the component. In ReactiveHTML, you return a template literal that will be used to render the component, offering JSX-like syntax.
+## The `html` Tagged Template
 
-Within the function, you can perform normal JS and have access to the props, data, and methods by destructuring the instance parameter
+v2 introduces the `html` tag function for use in templates. It auto-escapes interpolated values to prevent XSS, and automatically encodes values in bound (`:attr`) positions so you no longer need to call `encodeAttributeValue` manually.
 
 ```javascript
-import { createReactiveElement } from 'reactive-html'
+import { createReactiveElement, html } from 'reactive-html'
 
-const template = ({props,data,...}) {
-  const name = 'Template'
-  return `
+function template() {
+  return html`
+    <div>${this.data.userInput}</div>
+    <child-component :user="${this.data.user}"></child-component>
+  `
+}
+```
+
+Arrays of `html` results are also supported and will be concatenated:
+
+```javascript
+function template() {
+  return html`
+    <ul>
+      ${this.data.items.map(item => html`<li>${item.name}</li>`)}
+    </ul>
+  `
+}
+```
+
+---
+
+## The Template Function
+
+The template function defines and renders the component's markup. It returns an `html` tagged template literal. The function is bound to the component's `$rel` context, giving you access to `this.props`, `this.data`, and `this.methods`.
+
+```javascript
+import { createReactiveElement, html } from 'reactive-html'
+
+function template() {
+  return html`
     <div>
-      I'm a ${name}
+      <h1>${this.props.title}</h1>
+      <p>${this.data.description}</p>
     </div>
   `
 }
 
 export default createReactiveElement({
-	name: 'my-component',
-	template,
-	...
-)
+  name: 'my-component',
+  template,
+  props: ['title'],
+  data: {
+    description: 'Hello from data'
+  }
+})
 ```
 
-## **The Render Function**
+---
 
-If you want changes to the state to reflect on the component, then you need to call the render function without parameters.:
+## Props
 
-```javascript
-// Can be called anywhere after component is created
-this.render()
-```
-
-## **Props**
-
-Props are a fundamental way of passing data from parent to child components. Props are assigned by adding a bound attribute. Bound attributes are prefixed with a `:` and are one-way (parent → child). The code below shows an example of the prop `:description`:
+Props pass data from parent to child components using bound attributes prefixed with `:`. Prop binding is one-way (parent → child).
 
 ```javascript
-import { createReactiveHTML } from 'reactive-html'
-import MyDescription from 'my-description'
+import { createReactiveElement, html } from 'reactive-html'
+import MyDescription from './MyDescription'
 
-const template = () => {
-  const name = 'Template'
-  const description = "I'm used to create components"
-  return `
+function template() {
+  return html`
     <div>
-      I'm a ${name}
-      <my-description :description="${description}">
-      </my-description>
+      <my-description :description="${this.data.text}"></my-description>
     </div>
   `
 }
 
 export default createReactiveElement({
-	name: 'my-component',
-	components: {
-		MyDescription
-	},
-	template
-)
+  name: 'my-component',
+  template,
+  components: { MyDescription },
+  data: { text: "I'm used to create components" }
+})
 ```
 
-Props can be accessed from any component that extends ReactiveHTMLElement via `this.props` instance property within methods or with the destructured variable `props` within the template function. The `my-description` component below illustrates how `:description` can be accessed:
+Props are accessed inside the component via `this.props` (in both template and methods):
 
 ```javascript
-import { createReactiveHTML } from 'reactive-html'
-
-const template = ({props}) => {
-  return `
-    <div>
-      ${props.description}
-    </div>
+function template() {
+  return html`
+    <div>${this.props.description}</div>
   `
 }
 
 export default createReactiveElement({
-	name: 'my-description',
-	template,
-	props: {
-		description: String
-	}
-)
+  name: 'my-description',
+  template,
+  props: ['description']
+})
 ```
 
-### **Encoding non-primitive values**
+### Passing Non-Primitive Values
 
-Primitives can be set to props without encoding, but non-primitives must be encoded. To encode a prop value. Thankfully, the bind syntax will encode the value
-
-```javascript
-import { createReactiveHTML } from 'reactive-html'
-import UserProfile from 'user-profile'
-
-const template = ({encodeAttributeValue}) => {
-  const user = encodeAttributeValue({
-    firstName: "John",
-    lastName: "Doe",
-    dob: "09/19/1999"
-  })
-  return `
-    <div>
-      <user-profile :user="${user}">
-      </user-profile>
-    </div>
-  `)
-}
-
-export default createReactiveElement(
-	name: 'my-component',
-	components: {
-		UserProfile
-	},
-	template
-)
-```
-
-## **Reactivity**
-
-### **Prop updates**
-
-Components can react to prop changes, which will initiate a re-render. Any children will also be updated in the process
-
-If you need to do something during the update or need to assign the same value to a data prop then you can do so via the `propUpdate()`  lifecycle which occurs before render:
+The `html` tag automatically encodes non-primitive values (objects, arrays) when used in a `:attr` position. No manual encoding is needed:
 
 ```javascript
-const template = function(instance) {
-  return `
-    <div>
-      I'm a template
-    </div>
+function template() {
+  const user = { firstName: 'John', lastName: 'Doe', dob: '09/19/1999' }
+  return html`
+    <user-profile :user="${user}"></user-profile>
   `
 }
-customElements.define('my-component',
-  class MyComponent extends ReactiveHTMLElement {
-    static observedAttributes = [":name"]
-    constructor() {
-      super()
-      this.render(template)
-    }
-// Fired before render
-    propUpdate(propName,value) {
-      console.log(propName,value)
+```
+
+---
+
+## Data & Reactivity
+
+### Reactive Data
+
+The `data` option defines the component's internal state. Mutating a data property automatically schedules a re-render (batched via microtask), so the DOM stays in sync without calling `render()` manually.
+
+```javascript
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  data: {
+    count: 0,
+    items: []
+  },
+  methods: {
+    increment() {
+      this.data.count += 1  // triggers re-render automatically
     }
   }
-)
+})
 ```
 
-Note: For changes to props to be observed, you must declare the observed props by defining the static variable `observedAttributes`:
+### Prop Updates
+
+When a parent updates a bound attribute, the child re-renders automatically. Use the `propsUpdate` lifecycle to run logic before the re-render:
 
 ```javascript
-customElements.define('my-component',
-  class MyComponent extends ReactiveHTMLElement {
-    static observedAttributes = [":name"]
-//...
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  props: ['name'],
+  propsUpdate(updatedProps) {
+    // updatedProps is an array of changed prop names
+    console.log('Props changed:', updatedProps)
   }
-)
+})
 ```
 
-### **Emitting Events**
+### Awaiting Renders
 
-If you want/need to broadcast changes to the component's state, `this.emitEvent()` can be used from anywhere within. Any parent component can catch the emitted event. The event will not continue propagating after it is caught.
-
-`emitEvent()` can take two parameters:
-
-- name: The name of the event that will be triggered
-- value (optional): Can be any value
+Every call to `render()` (including auto-scheduled ones) returns a promise stored on `$rel.renderPromise`. You can await it to ensure the DOM is fully updated:
 
 ```javascript
-//...
-this.emitEvent("update")
-//...
+await this.renderPromise
 ```
 
-### **Action (@) attributes**
+---
 
-`this.emitEvent()`relies on action attributes that are defined on the component's custom tag. Events will not be emitted unless these are defined and the handler names must be specified as the value of the attribute. Action attributes can be any name and are prefixed with @:
+## Lifecycles
+
+### `onCreate`
+
+Fires once during construction, before the first render. Use it to set up state that depends on options or attributes.
 
 ```javascript
-const template = function(instance) {
-  const name = "Child"
-  return `
-    <div>
-      <child-component
-        :name="${name}"
-        @update="handleUpdate">
-      </child-component>
-    </div>
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  onCreate() {
+    console.log('Component created')
+  }
+})
+```
+
+### `preRender`
+
+Fires before each render cycle.
+
+```javascript
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  preRender() {
+    console.log('About to render')
+  }
+})
+```
+
+### `postRender`
+
+Fires after each render cycle, once the DOM has been updated.
+
+```javascript
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  postRender() {
+    const button = this.dom.querySelector('button')
+    console.log('DOM ready:', button)
+  }
+})
+```
+
+### `propsUpdate`
+
+Fires before a re-render triggered by a prop change. Receives an array of changed prop names.
+
+```javascript
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  props: ['name'],
+  propsUpdate(updatedProps) {
+    if (updatedProps.includes('name')) {
+      this.data.displayName = this.props.name.toUpperCase()
+    }
+  }
+})
+```
+
+---
+
+## Events
+
+### Emitting Events
+
+Call `this.emitEvent(name, value)` from within a method to broadcast a change. The event travels up to the nearest parent that declares it as a trigger.
+
+```javascript
+methods: {
+  handleChange(e) {
+    this.emitEvent('change', e.target.value)
+  }
+}
+```
+
+### Action (`@`) Attributes — External
+
+Parent components listen for child events using `@event` attributes on the child tag. The value must be the name of a handler method on the parent. Declare the event in `triggers` so the parent subscribes to it.
+
+```javascript
+function template() {
+  return html`
+    <child-component @change="handleChange"></child-component>
   `
 }
-customElements.define('parent-component',
-  class ParentComponent extends ReactiveHTMLElement {
-    triggers = [
-      "update"
-    ]
-    constructor() {
-      super()
-      this.render(template)
-    }
-    handleUpdate = (update) => {
-      console.log(update)
+
+export default createReactiveElement({
+  name: 'parent-component',
+  template,
+  triggers: ['change'],
+  methods: {
+    handleChange(value, context) {
+      console.log('Received:', value, 'from:', context.caller)
     }
   }
-)
+})
 ```
 
-Note: The value of the update action attribute is "handleUpdate" which is the name of the component method `handleUpdate()`.
+The handler receives two parameters:
+- `value` — the value passed by the child
+- `context` — the props and ID of the calling component
 
-The handler has access to two parameters
+### Action (`@`) Attributes — Internal
 
-- value: The value that was passed from the child
-- context: The properties of the calling component
-
-### **Internal Action Attributes**
-
-Action attributes can also be used on HTML tags within the template, but only supported HTML events will function. Handlers will have an event as the parameter:
+Use `@event` on standard HTML elements inside the template to attach DOM event listeners. The handler receives the native event:
 
 ```javascript
-const template = function(instance) {
-  return `
-    <div>
-      <button @click="handleClick">
-        Click me!
-      </button>
-    </div>
+function template() {
+  return html`
+    <button @click="handleClick">Click me</button>
   `
 }
-customElements.define('child-component',
-  class ChildComponent extends ReactiveHTMLElement {
-    constructor() {
-      super()
-      this.render(template)
-    }
-    handleClick = (event) => {
-      console.log(event)
+
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  methods: {
+    handleClick(event) {
+      console.log('Clicked:', event)
     }
   }
-)
+})
 ```
 
-Note: Internal action events do not need to be declared.
+Internal action attributes do not need to be declared in `triggers`.
 
-## **ReactiveHTMLElement Lifecycles**
+---
 
-### **propsUpdate**
+## DOM Access
 
-The propsUpdate lifecycle will fire in the pre-render phase when a prop is updated. An array of prop names will be available as the first parameter
-
-### **postRender**
-
-The postRender will fire when the render method is called and only after DOM has been resolved
-
-## **Access to Web Component DOM**
-
-You can access the current web component with `this.dom`. The normal Element API should then be available when manipulating DOM
+Access the component's shadow root via `this.dom`. The standard Element API is available for querying and manipulating the shadow DOM.
 
 ```javascript
-const template = function(instance) {
-  return `
-    <div>
-      <button @click="handleClick">
-        Click me!
-      </button>
-    </div>
-  `
-}
-customElements.define('my-component',
-  class MyComponent extends ReactiveHTMLElement {
-    constructor() {
-      super()
-      this.render(template)
-    }
-    connectedCallback() {
-      const button = this.dom.querySelector('button')
-      console.log(button)// prints element in console when web component is mounted
-    }
+export default createReactiveElement({
+  name: 'my-component',
+  template,
+  postRender() {
+    const button = this.dom.querySelector('button')
+    console.log(button)
   }
-)
+})
 ```
 
-## **Slots**
+### Cross-Shadow DOM Queries
 
-Content that's externally added to the Web Component can be rendered with slot tags. If named, then the slot must have the name of the corresponding content:
+Use `customQuerySelector` and `customQuerySelectorAll` to query across nested shadow roots:
+
+```javascript
+postRender() {
+  const el = this.customQuerySelector('.my-class')
+  const all = this.customQuerySelectorAll('input')
+}
+```
+
+---
+
+## Slots
+
+Slot content placed inside the custom element tag is projected into the named `<slot>` in the template:
 
 ```html
-<!DOCTYPE html>
-<html language="en">
-<head>
-</head>
-<body>
-  <my-component>
-    <div slot="slot-one">
-      Render me!
-    </div>
-  </my-component>
-</body>
-</html>
+<my-component>
+  <div slot="slot-one">Render me!</div>
+</my-component>
 ```
 
 ```javascript
-const template = function(instance) {
-  return `
+function template() {
+  return html`
     <div>
       <h1>My Component</h1>
       <slot name="slot-one"></slot>
     </div>
   `
 }
-customElements.define('my-component',
-  class MyComponent extends ReactiveHTMLElement {
-    constructor() {
-      super()
-      this.render(template)
-    }
-  }
-)
+
+export default createReactiveElement({
+  name: 'my-component',
+  template
+})
+```
+
+---
+
+## Bootstrap: `whenReady`
+
+`whenReady` is the default export from `reactive-html`. It returns a promise that resolves once all custom elements on the page (including those inside shadow roots) are defined and ready. Call it at your app's entry point to avoid flash-of-unstyled content or early render races.
+
+```javascript
+import whenReady from 'reactive-html'
+
+whenReady().then(() => {
+  document.body.classList.remove('loading')
+})
+```
+
+Or with the named export:
+
+```javascript
+import { whenReady } from 'reactive-html'
+
+await whenReady(document.body)
 ```
