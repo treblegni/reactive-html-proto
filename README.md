@@ -1,8 +1,34 @@
 # ReactiveHTML v2
 
+> **AI Disclosure:** Portions of this project were developed with the assistance of an AI (Claude by Anthropic), including code generation and refactoring. All AI-generated and AI-updated code has been reviewed and approved by the project author.
+
 ### Overview
 
 ReactiveHTML is a minimal framework for building reactive Web Components. It extends the standard `HTMLElement` class with reactive data, prop binding, event handling, and automatic DOM updates — while staying close to platform APIs.
+
+No build step required. No virtual DOM. No dependencies.
+
+---
+
+## Installation
+
+**npm**
+```bash
+npm install reactive-html
+```
+
+```javascript
+import { createReactiveElement, html, whenReady } from 'reactive-html'
+```
+
+**CDN (ESM)**
+```html
+<script type="module">
+  import { createReactiveElement, html, whenReady } from 'https://cdn.jsdelivr.net/npm/reactive-html@2/index.js'
+</script>
+```
+
+---
 
 ### Quick Start
 

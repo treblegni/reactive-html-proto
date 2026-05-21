@@ -1,11 +1,24 @@
 {
   "name": "reactive-html",
   "version": "2.0.0",
-  "description": "ReactiveHTML v2: Web Components with reactive data, Constructable Stylesheets, and dependency-aware readiness",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "description": "A minimal framework for building reactive Web Components — simple, light, and fast.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
   },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "web-components",
+    "reactive",
+    "custom-elements",
+    "shadow-dom",
+    "frontend",
+    "lightweight"
+  ],
   "author": "Ingelbert Figueroa",
   "license": "MIT"
 }
