@@ -1,4 +1,4 @@
-# ReactiveHTML v2
+# ReactiveHTML v2.0.2
 
 > **AI Disclosure:** Portions of this project were developed with the assistance of an AI (Claude by Anthropic), including code generation and refactoring. All AI-generated and AI-updated code has been reviewed and approved by the project author.
 
