@@ -39,8 +39,8 @@ function escapeHtml (v) {
 function encodeAttrValue (v) {
   if (v instanceof SafeHTML) return v.content
   if (v == null) return ''
-  if (typeof v === 'string') return encodeURIComponent(v)
-  return encodeURIComponent(JSON.stringify(v))
+  if (typeof v === 'string') return 'rhtml-enc:' + encodeURIComponent(v)
+  return 'rhtml-enc:' + encodeURIComponent(JSON.stringify(v))
 }
 
 function sanitizeObject (obj) {
@@ -275,14 +275,6 @@ class ReactiveHTMLElement extends HTMLElement {
     return collection
   }
 
-  _encodeAttributeValue (value) {
-    if (value == null) return ''
-    if (typeof value === 'string') {
-      return 'urienc' + encodeURIComponent(value)
-    }
-    return 'urienc' + encodeURIComponent(JSON.stringify(value))
-  }
-
   _eventHandler (e) {
     if (!e.detail?.[RHTML_TRUSTED]) return
     if (e.detail.caller !== this.$rel.id && e.detail.handler) {
@@ -373,8 +365,8 @@ class ReactiveHTMLElement extends HTMLElement {
   parseAttributeValue (value) {
     if (value === null || value === undefined || value === '') return value
     if (typeof value === 'string') {
-      if (value.includes('%')) {
-        value = value.trim()
+      if (value.trim().startsWith('rhtml-enc:')) {
+        value = value.trim().slice(10)
         try {
           value = decodeURIComponent(value);
         } catch (e) {console.log(e.message)}
@@ -471,21 +463,6 @@ class ReactiveHTMLElement extends HTMLElement {
     this.$rel.props = { ...this.$rel.props, ...props }
     if (this.$rel.propsUpdate) this.$rel.propsUpdate(Object.keys(props))
     if (rerender) await this.render()
-  }
-
-  renderTemplate (template) {
-    const domParser = new DOMParser()
-    try {
-      const doc = domParser.parseFromString(template, 'text/html')
-      while (this.$rel.dom.children.length > 1) {
-        this.$rel.dom.children[1].remove()
-      }
-      for (const child of doc.body.children) {
-        this.$rel.dom.appendChild(child)
-      }
-    } catch (error) {
-      console.error('Error parsing HTML:', error)
-    }
   }
 
   async render () {

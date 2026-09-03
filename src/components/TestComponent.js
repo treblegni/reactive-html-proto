@@ -8,7 +8,7 @@ function template() {
       <h2>${this.data.myTitle}</h2>
       <span>${this.data.myObject.name} - object value</span>
       ${this.data.items.map(item => html`<span key="${item.id}">${item.name}</span>`)}
-      <a role="button" class="border rounded-lg h-10 px-6 cursor-pointer" @click="updateItems">Update Items</a>
+      <a role="button" class="flex items-center justify-center border rounded-lg h-10 px-6 cursor-pointer" @click="updateItems">Update Items</a>
       <text-field :value="${this.data.myObject.name}" @change="handleInput"></text-field>
       ${this.data.test && this.data.myObject.name || 'Not found'}
     </div>
